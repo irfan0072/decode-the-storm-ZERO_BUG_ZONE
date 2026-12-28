@@ -1,0 +1,162 @@
+<!doctype html><meta charset="utf-8"><title>Decode the Storm: ZERO_BUG_ZONE</title>
+<style>
+@font-face{font-family:Head;src:url(assets/Geist.ttf);font-weight:100 900}
+@font-face{font-family:Bn;src:url(assets/NotoSansBengali.ttf);font-weight:100 900}
+*{box-sizing:border-box;margin:0}
+:root{--y:#F2C94C;--g:#4CC38A;--b:#5AB0EE;--r:#F0616D;--ink:#F4F6F8;--dim:#9AA5B1;--bg:#0F1115;--card:#191D24;--line:#2B313B}
+body{width:1920px;height:1080px;overflow:hidden;font-family:Head,Bn;color:var(--ink);background:var(--bg)}
+.fill,.scene{position:absolute;inset:0;overflow:hidden}.a{position:absolute}
+.scene{background:radial-gradient(1100px 700px at 78% 12%,#1b2431,transparent),radial-gradient(900px 700px at 8% 95%,#1f1f1a,transparent),var(--bg)}
+.px{image-rendering:pixelated}
+.tag{position:absolute;left:110px;top:78px;font-size:26px;font-weight:650;color:var(--y);letter-spacing:.02em}
+.h{position:absolute;left:110px;right:110px;top:118px;font-size:76px;line-height:1.25;font-weight:720;letter-spacing:-.01em}
+.h .w{display:inline-block;white-space:pre}.h b,.panel b{color:var(--y);font-weight:inherit}
+.card{position:absolute;background:var(--card);border:2px solid var(--line);border-radius:22px;padding:34px 38px}
+.big{font-size:120px;font-weight:760;line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.sm{font-size:32px;color:var(--dim);line-height:1.4;font-weight:480}.md{font-size:42px;font-weight:640;line-height:1.35}
+.bar{position:absolute;border-radius:12px}
+iframe{position:absolute;inset:0;border:0;width:1920px;height:1080px}
+.panel{position:absolute;left:0;top:0;width:485px;height:915px;background:var(--bg);padding:52px 40px 0 48px;border-right:2px solid var(--line)}
+.panel .k{font-size:24px;font-weight:650;color:var(--g)}.panel .m{font-size:52px;font-weight:720;line-height:1.2;margin:12px 0 34px}
+.step{border-left:5px solid var(--y);padding:2px 0 2px 22px;margin-bottom:30px;font-size:35px;line-height:1.36;font-weight:560}
+.step i{display:block;font-style:normal;font-size:25px;color:var(--dim);font-weight:600}
+#cap{position:absolute;left:0;right:0;bottom:122px;text-align:center;z-index:9}
+#cap span.box{display:inline-block;background:#07090ce8;border-radius:18px;padding:14px 30px;font-size:44px;font-weight:600;line-height:1.4;max-width:1380px}
+#cap .w{color:#c9d1d9}#cap .on{color:var(--y)}
+#cap.v{left:485px}#cap.v span.box{font-size:39px;max-width:1300px}
+</style>
+<body><div id="stage" class="fill"></div><iframe id="view" src="build/viewer.html" style="display:none"></iframe><div id="over" class="fill"></div><div id="cap"></div>
+<script src="build/replays.js"></script><script src="build/timing.js"></script>
+<script>
+const $ = (html, parent) => { const t = document.createElement('template'); t.innerHTML = html.trim(); const e = t.content.firstChild; parent.append(e); return e; };
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), out = (x) => 1 - Math.pow(1 - clamp(x), 4), p = (t, a, d = .6) => clamp((t - a) / d);
+const css = (e, o) => Object.assign(e.style, o);
+const stage = document.getElementById('stage'), over = document.getElementById('over'), cap = document.getElementById('cap'), view = document.getElementById('view');
+const L = {}; TIMING.lines.forEach((l) => (L[l.scene] ??= []).push(l));
+const ids = Object.keys(L), scenes = [];
+const show = (e, k, dy = 34) => css(e, { opacity: k, transform: `translateY(${(1 - k) * dy}px)` });
+// l(n) is when line n of the scene is spoken; w(n, i) is when word i of that line is spoken. Both in scene time.
+const scene = (id, build, clip) => {
+  const i = ids.indexOf(id), from = i ? L[id][0].start - .25 : 0, to = i < ids.length - 1 ? L[ids[i + 1]][0].start - .25 : TIMING.duration;
+  const l = (n) => L[id][n].start - from, w = (n, k) => (L[id][n].words[k] ?? L[id][n].words.at(-1))[1] - from;
+  const el = $('<div class="fill"></div>', clip ? over : stage); if (!clip) el.className = 'scene';
+  scenes.push({ id, from, to, el, clip: clip && Object.assign(clip(l, w, to - from), { key: id }), draw: build(el, l, w, to - from) });
+};
+const title = (el, tag, text, at = 0) => {
+  $(`<div class="tag">${tag}</div>`, el); const h = $('<div class="h"></div>', el);
+  let hot = false; const ws = text.split(' ').map((x) => { if (x[0] === '*') hot = true; const e = $(`<span class="w">${hot ? '<b>' : ''}${x.replaceAll('*', '')}${hot ? '</b>' : ''} </span>`, h); if (x.at(-1) === '*') hot = false; return e; });
+  return (t) => ws.forEach((e, i) => { const k = out(p(t, at + i * .07)); css(e, { opacity: k, transform: `translateY(${(1 - k) * 34}px)`, filter: k < .98 ? `blur(${(1 - k) * 12}px)` : 'none' }); });
+};
+const count = (e, v, k, d = 0, suf = '') => { e.textContent = (v * k).toFixed(d) + suf; };
+// Horizontal bars. rows: {name, v, max, color, at, d, suf, note}
+const bars = (el, y, rows, gap = 190) => { const it = rows.map((r, i) => {
+  const c = $(`<div class="a" style="left:110px;top:${y + i * gap}px;width:1700px"><div class="md">${r.name} <span class="sm">${r.note ?? ''}</span></div><div class="a" style="top:70px;left:0;width:1350px;height:66px;border-radius:12px;background:#20252e"></div><div class="bar" style="top:70px;left:0;height:66px;background:${r.color}"></div><div class="a big" style="top:52px;left:1390px;font-size:92px"></div></div>`, el);
+  return [r, c, c.children[2], c.children[3]]; });
+  return (t) => it.forEach(([r, c, b, n]) => { show(c, out(p(t, r.at - .5))); const k = out(p(t, r.at, 1.1)); b.style.width = `${1350 * r.v / r.max * k}px`; count(n, r.v, k, r.d ?? 0, r.suf ?? ''); }); };
+const panel = (map, steps) => (el, l, w) => { const P = $(`<div class="panel"><div class="k">REAL VIEWER REPLAY</div><div class="m">${map}</div></div>`, el);
+  const it = steps(l, w).map(([at, tick, text, c]) => [at, $(`<div class="step" style="border-color:${c ?? 'var(--y)'}"><i>${tick}</i>${text}</div>`, P)]);
+  return (t) => it.forEach(([at, e]) => show(e, out(p(t, at)))); };
+const S = (k, w) => `<img class="px" src="../viewer/assets/${k}_0.png" style="width:${w}px;height:${w}px;object-fit:contain">`;
+
+/* 1. Approach */
+scene('problem', (el, l, w) => {
+  const P = $('<div class="panel"></div>', el);
+  const a = $('<div><div class="k" style="color:var(--y)">TEAM</div><div class="m" style="font-size:50px;margin-bottom:6px">ZERO_BUG_<br>ZONE</div><div class="sm">DD-2026-B41DDED6</div><div class="md" style="margin-top:26px">Decode the Storm</div></div>', P);
+  const b = $('<div style="margin-top:44px"><div class="big" style="font-size:92px">240</div><div class="sm">tick সময়</div></div>', P), c = $('<div style="margin-top:28px"><div class="big" style="font-size:92px;color:var(--y)">145–205</div><div class="sm">order প্রতি map-এ</div></div>', P);
+  return (t) => { show(a, 1); show(b, out(p(t, w(0, 3)))); show(c, out(p(t, w(0, 9)))); };
+}, (l, w, D) => ({ map: '02', keys: [[0, 6], [D + 1, 60]], zoom: 1 }));
+scene('routing', (el, l, w, D) => {
+  const T = title(el, 'STRATEGY: ROUTING', 'প্রতি tick-এ *নতুন plan,* চলে শুধু *প্রথম step*');
+  const N = { h: [330, 610], a: [640, 420], b: [980, 500], c: [1280, 380], d: [1190, 690], e: [760, 730], f: [1560, 560] };
+  const plans = [['h', 'a', 'b', 'c'], ['a', 'b', 'd', 'e'], ['b', 'f', 'd', 'e'], ['f', 'c', 'd', 'e']], ST = (D - 2) / 4;
+  const svg = $('<svg class="a" style="left:0;top:0" width="1920" height="1080"></svg>', el), badge = $('<div class="a md" style="right:110px;top:270px;color:var(--b)"></div>', el);
+  $('<div class="a sm" style="right:110px;top:88px;font-size:24px">Diagram</div>', el);
+  return (t) => { T(t); const s = Math.max(0, t - 1.2), i = Math.min(3, Math.floor(s / ST)), q = s - i * ST, pl = plans[i], pts = pl.map((k) => N[k]);
+    const go = out(p(q, ST * .45, ST * .5)), [A, B] = pts, x = A[0] + (B[0] - A[0]) * go, y = A[1] + (B[1] - A[1]) * go, k = out(p(q, .1, .7));
+    let o = `<g opacity="${p(t, .8)}">`;
+    if (i >= 2) o += `<circle cx="1130" cy="335" r="${85 * out(p(s, 2 * ST))}" fill="#F0616D22" stroke="#F0616D" stroke-width="4" stroke-dasharray="12 9"/><text x="1130" y="345" text-anchor="middle" fill="#F0616D" font-size="30" font-family="Head" font-weight="700">storm</text>`;
+    o += `<polyline points="${pts.map((z) => z.join()).join(' ')}" fill="none" stroke="#5AB0EE" stroke-width="5" stroke-dasharray="4 14" stroke-linecap="round" opacity="${.85 * k}"/><line x1="${A[0]}" y1="${A[1]}" x2="${B[0]}" y2="${B[1]}" stroke="#F2C94C" stroke-width="11" stroke-linecap="round" opacity="${k}"/>`;
+    for (const [n, z] of Object.entries(N)) { const fresh = n === 'f' ? out(p(s, 2 * ST - .3)) : 1; o += n === 'h' ? `<rect x="${z[0] - 42}" y="${z[1] - 42}" width="84" height="84" rx="16" fill="#2B313B" stroke="#9AA5B1" stroke-width="3"/><text x="${z[0]}" y="${z[1] + 13}" text-anchor="middle" fill="#fff" font-size="38" font-weight="700" font-family="Head">H</text>` : `<circle cx="${z[0]}" cy="${z[1]}" r="${24 * fresh}" fill="${pl.includes(n) ? '#4CC38A' : '#39414d'}"/>${n === 'f' && fresh > .5 ? `<text x="${z[0]}" y="${z[1] + 68}" text-anchor="middle" fill="#4CC38A" font-size="30" font-weight="650" font-family="Head">new order</text>` : ''}`; }
+    svg.innerHTML = o + `<image href="../viewer/assets/scout_${Math.floor(t * 12) % 2}.png" x="${x - 50}" y="${y - 50}" width="100" height="100" style="image-rendering:pixelated"/></g>`; badge.textContent = `tick ${41 + i}: plan ${i + 1}`; badge.style.opacity = p(t, 1); };
+});
+scene('priority', (el, l, w) => { const T = title(el, 'STRATEGY: PRIORITY', 'লাভ − সময় − battery = *trip-এর আসল দাম*');
+  const B = bars(el, 340, [{ name: 'CRITICAL', note: '139 / 154 delivered', v: 90, max: 100, suf: '%', color: 'var(--r)', at: w(1, 6) }, { name: 'STANDARD', note: '106 / 229 delivered', v: 46, max: 100, suf: '%', color: 'var(--dim)', at: w(1, 10) }]);
+  return (t) => { T(t); B(t); }; });
+scene('fleet', (el, l, w) => { const T = title(el, 'STRATEGY: FLEET MIX', 'তিন রকম drone *মিশিয়ে*');
+  const C = [['scout', 'Scout', '42 speed · 4 kg'], ['runner', 'Runner', '32 speed · 7.5 kg'], ['heavy', 'Heavy', '22 speed · 16 kg']].map(([k, n, d], i) => $(`<div class="card" style="left:${110 + i * 575}px;top:265px;width:550px;height:190px;display:flex;gap:26px;align-items:center">${S(k, 120)}<div><div class="md">${n}</div><div class="sm">${d}</div></div></div>`, el));
+  const B = bars(el, 490, [{ name: 'বেশি Scout', note: '14 test map-এর average', v: 601, max: 800, color: 'var(--dim)', at: w(1, 8) }, { name: 'Balanced fleet', v: 659, max: 800, color: 'var(--g)', at: w(1, 11) }], 165);
+  return (t) => { T(t); C.forEach((c, i) => show(c, out(p(t, .5 + i * .2)))); B(t); }; });
+scene('battery', (el, l, w) => { const T = title(el, 'STRATEGY: BATTERY MARGIN', 'হিসাব করা খরচ + *8 unit reserve*');
+  $('<div class="a sm" style="right:110px;top:88px;font-size:24px">Diagram</div>', el);
+  $('<div class="a" style="left:110px;top:360px;width:1640px;height:170px;border-radius:30px;border:5px solid #48515e"></div><div></div>', el); $('<div class="a" style="left:1756px;top:410px;width:22px;height:70px;border-radius:0 12px 12px 0;background:#48515e"></div>', el);
+  const a = $('<div class="bar md" style="left:125px;top:375px;height:140px;background:var(--b);display:flex;align-items:center;padding-left:34px;color:#07131d;overflow:hidden;white-space:nowrap">Trip-এর হিসাব করা খরচ</div>', el), b = $('<div class="bar" style="left:1185px;top:375px;height:140px;background:var(--y)"></div>', el), n = $('<div class="a md" style="left:1185px;top:545px;color:var(--y)">+8 reserve</div>', el);
+  const c = $('<div class="card" style="left:110px;top:650px;width:1660px;padding:26px 38px"><span class="md">Reserve 5 পরীক্ষা করেছি: পরিষ্কার লাভ নেই, তাই 8</span></div>', el);
+  return (t) => { T(t); a.style.width = `${1050 * out(p(t, .6, 1.2))}px`; b.style.width = `${150 * out(p(t, w(0, 6), .8))}px`; show(n, out(p(t, w(0, 6)))); show(c, out(p(t, l(1)))); }; });
+/* 2. Real Viewer replays */
+scene('scan', panel('Gale<br>Corridor', (l, w) => [[l(1), 'Tick 25', 'D02 Scout recon zone-এর দিকে'], [w(3, 2), 'Tick 28', '<b>6টা hidden order</b> খুলল', 'var(--g)'], [w(4, 1), 'Tick 41', 'নিজেই একটা CRITICAL order deliver করল', 'var(--r)']]),
+  (l, w, D) => ({ map: '02', id: 'D02_S', zoom: 1.55, cy: 325, sensors: 1, keys: [[0, 21], [w(1, 2), 24], [l(2), 24.7], [w(3, 2) + .4, 28.1], [l(4), 32], [w(4, 9), 40.6], [D, 42]] }));
+scene('storm', panel('Gale<br>Corridor', (l, w) => [[l(1), 'Tick 102', 'D03 Scout-এর সোজা পথে storm S2', 'var(--r)'], [w(2, 2), 'Storm cost', 'battery খরচ <b>2.4×</b>'], [l(3), 'Tick 103–110', 'পাশ দিয়ে ঘুরে H3', 'var(--g)']]),
+  (l, w, D) => ({ map: '02', id: 'D03_S', zoom: 1.55, cy: 675, keys: [[0, 98], [l(1), 101], [l(2), 102], [w(3, 7), 109], [D, 111]] }));
+scene('nfz', panel('Cold Chain<br>Surge', (l, w) => [[w(0, 4), 'Tick 123', 'সামনে active no-fly zone', 'var(--r)'], [l(3), 'Tick 124–131', 'D02 cargo নিয়ে কিনারা ঘেঁষে'], [w(3, 8), 'Violation', '<b>0</b>', 'var(--g)']]),
+  (l, w, D) => ({ map: '03', id: 'D02_S', zoom: 1.55, cy: 430, keys: [[0, 117], [w(0, 4), 122], [l(2), 123], [l(3), 124], [w(3, 8), 130.6], [D, 132]] }));
+scene('blackout', panel('Cold Chain<br>Surge', (l, w) => [[l(0), 'Tick 90–135', 'Hub H1-এ power নেই', 'var(--r)'], [l(1), 'Charge', 'H2 আর H3-তে'], [w(2, 3), 'এই সময়ে', '<b>30</b> delivery', 'var(--g)']]),
+  (l, w, D) => ({ map: '03', zoom: 1.55, cy: 500, keys: [[0, 87], [D, 137]] }));
+scene('relay', panel('Frontier<br>Relay', (l, w) => [[l(1), 'Tick 138', 'D07 Runner: 2টা order'], [l(3), 'Tick 151', 'Relay hub H3-এর power ফিরল', 'var(--b)'], [w(3, 7), 'Tick 152', 'D07 সেখানে থামে, charge নেয়'], [l(4), 'Tick 166', 'দ্বিতীয় order delivered', 'var(--g)']]),
+  (l, w, D) => ({ map: '04', id: 'D07_R', zoom: 1.55, cy: 590, keys: [[0, 134], [l(1), 137.5], [l(2), 141], [w(2, 3), 144], [w(3, 6), 151.2], [l(4), 156], [w(4, 5), 166.2], [D, 167.5]] }));
+scene('outcome', (el, l, w) => { const T = title(el, 'OUTCOME: PUBLIC MAPS', 'Public score *687.6*');
+  const C = [['Valley Ops', 714.06], ['Gale Corridor', 719.03], ['Cold Chain', 738.81], ['Frontier Relay', 647.49]].map(([n, v], i) => [$(`<div class="card" style="left:${110 + i * 431}px;top:270px;width:407px;height:220px"><div class="sm">${n}</div><div class="big" style="font-size:88px;margin-top:18px"></div></div>`, el), v]);
+  const Z = ['Crash', 'NFZ violation', 'Invalid action'].map((n, i) => $(`<div class="card" style="left:${110 + i * 575}px;top:530px;width:550px;height:220px;display:flex;align-items:center;gap:34px"><div class="big" style="font-size:150px;color:var(--g)">0</div><div class="md">${n}</div></div>`, el));
+  return (t) => { T(t); C.forEach(([c, v], i) => { show(c, out(p(t, .4 + i * .18))); count(c.lastChild, v, out(p(t, .5 + i * .18, 1)), 2); }); [0, 2, 5].forEach((k, i) => show(Z[i], out(p(t, w(1, k))))); }; });
+/* 3. Edge cases */
+scene('unseen', (el, l, w) => { const T = title(el, 'GENERALIZATION: UNSEEN MAPS', 'নিজেদের বানানো *hidden-style* map');
+  const c = $('<div class="sm a" style="left:110px;top:240px">আলাদা রাখা একই 29টা map, average score</div>', el), B = bars(el, 340, [{ name: 'প্রথম rule-based bot', v: 632, max: 800, color: 'var(--dim)', at: w(3, 9) }, { name: 'এখনকার bot', v: 695, max: 800, color: 'var(--g)', at: w(3, 13) }]);
+  return (t) => { T(t); show(c, out(p(t, l(2)))); B(t); }; });
+scene('cases', (el, l, w) => { const T = title(el, 'GENERALIZATION: EDGE CASES', 'কঠিন map-এ *কী হয়*');
+  const C = [['698', 'কম budget', '800–900 credits', w(0, 3)], ['715', 'কম pad + blackout', 'average score', l(1)], ['3/3', 'Recon zone scan', 'public map', w(2, 2)]].map(([v, n, s, at], i) => [$(`<div class="card" style="left:${110 + i * 575}px;top:310px;width:550px;height:360px"><div class="big" style="font-size:150px;color:${['var(--y)', 'var(--b)', 'var(--g)'][i]}">${v}</div><div class="md" style="margin-top:34px">${n}</div><div class="sm">${s}</div></div>`, el), at]);
+  return (t) => { T(t); C.forEach(([c, at]) => show(c, out(p(t, at)))); }; });
+scene('overfit', (el, l, w) => { const T = title(el, 'GENERALIZATION: A MISTAKE WE FIXED', 'Public-এ ভালো, *নতুন map-এ খারাপ*');
+  const F = (n) => n.map(([k, c]) => S(k, 74).repeat(c)).join('');
+  const C = [[[['scout', 9], ['runner', 1], ['heavy', 1]], '9 Scout + 1 Runner + 1 Heavy', '712', 'var(--dim)', l(1), w(2, 8)], [[['scout', 7], ['runner', 4]], '7 Scout + 4 Runner', '742', 'var(--g)', w(2, 10), w(2, 14)]].map(([f, n, v, c, at, a2], i) => [$(`<div class="card" style="left:110px;top:${285 + i * 245}px;width:1700px;height:220px"><div>${F(f)}</div><div class="md" style="margin-top:14px">${n}</div><div class="a big" style="right:44px;top:52px;color:${c}">${v}</div></div>`, el), at, a2]);
+  const n = $('<div class="a sm" style="left:110px;top:775px">Cold Chain-এর 8টা বদলানো version, average score</div>', el);
+  return (t) => { T(t); C.forEach(([c, at, a2]) => { show(c, out(p(t, at))); c.lastChild.style.opacity = p(t, a2, .4); }); show(n, out(p(t, l(2)))); }; });
+scene('safety', (el, l, w) => { const T = title(el, 'GENERALIZATION: SAFETY', '58টা আলাদা map, *0 crash*');
+  const d = Array.from({ length: 58 }, (_, i) => $(`<div class="a" style="left:${110 + (i % 29) * 58.6}px;top:${270 + Math.floor(i / 29) * 62}px;width:46px;height:46px;border-radius:10px;background:var(--g)"></div>`, el));
+  const C = [['ওড়ার আগে হিসাব', 'wind + storm + no-fly zone পেরিয়ে hub-এ ফেরার battery', l(1)], ['লম্বা trip-এ বাড়তি battery', 'wind জানা যায় মাত্র 20 tick আগে', l(2)]].map(([a, b, at], i) => [$(`<div class="card" style="left:110px;top:${430 + i * 185}px;width:1700px;height:165px;padding:24px 38px"><div class="md">${a}</div><div class="sm">${b}</div></div>`, el), at]);
+  return (t) => { T(t); d.forEach((e, i) => css(e, { opacity: p(t, .5 + i * .03, .25) })); C.forEach(([c, at]) => show(c, out(p(t, at)))); }; });
+/* 4. Limits */
+scene('weak', (el, l, w) => { const T = title(el, 'HONEST LIMITATIONS', 'আমাদের *দুর্বলতা*');
+  const C = [['21%', '7.5 kg-এর বেশি order', '27 / 131 delivered', l(1)], ['647.49', 'লম্বা relay map', 'সবচেয়ে কম public score', l(2)], ['H3', 'Blackout', 'কিছু drone power ছাড়া hub-এই বসে থাকে', w(2, 7)], ['✕', 'Cargo হাতবদল', 'drone থেকে drone-এ plan করে না', l(3)]].map(([v, n, s, at], i) => [$(`<div class="card" style="left:${110 + (i % 2) * 862}px;top:${270 + Math.floor(i / 2) * 260}px;width:838px;height:236px;display:flex;align-items:center;gap:36px"><div class="big" style="font-size:${v.length > 4 ? 88 : 112}px;color:var(--r);width:300px;flex:none">${v}</div><div><div class="md">${n}</div><div class="sm">${s}</div></div></div>`, el), at]);
+  return (t) => { T(t); C.forEach(([c, at]) => show(c, out(p(t, at)))); }; });
+scene('seed', (el, l, w) => { const T = title(el, 'HONEST LIMITATIONS', 'Public score-এ *একটু ভাগ্যও*');
+  const B = bars(el, 340, [{ name: '20টা random seed-এর average', v: 680, max: 800, color: 'var(--dim)', at: w(1, 3) }, { name: 'আমাদের submit করা seed', note: '20টার মধ্যে সেরা', v: 687.6, d: 1, max: 800, color: 'var(--y)', at: w(1, 5) }]);
+  return (t) => { T(t); B(t); }; });
+scene('ai', (el, l, w) => { const A = $('<div class="fill"></div>', el), T = title(A, 'AI TOOLS + OUR DECISIONS', 'কে *কী করেছে*');
+  const C = [['ChatGPT', 'প্রথম bot', l(0)], ['Claude Code', 'planner, test, video-র graphics', w(0, 4)], ['আমরা', 'আগে hidden map performance আর zero crash', w(0, 8)]].map(([a, b, at], i) => [$(`<div class="card" style="left:110px;top:${270 + i * 180}px;width:1700px;height:156px;display:flex;align-items:center;padding:0 44px;${i === 2 ? 'border-color:var(--y)' : ''}"><div class="md" style="width:430px;${i === 2 ? 'color:var(--y)' : ''}">${a}</div><div class="md" style="font-weight:480">${b}</div></div>`, A), at]);
+  const Z = $(`<div class="fill" style="text-align:center;padding-top:250px;background:var(--bg)"><div>${S('scout', 150)}${S('runner', 150)}${S('heavy', 150)}</div><div class="big" style="font-size:140px;margin-top:40px">ZERO_BUG_ZONE</div><div class="md" style="color:var(--y);margin-top:26px">DD-2026-B41DDED6</div></div>`, el);
+  return (t) => { T(t); C.forEach(([c, at]) => show(c, out(p(t, at)))); Z.style.opacity = p(t, L.ai[0].end - L.ai[0].start + 3.1, .4); }; });
+
+/* Captions: at most ~46 letters at a time, spoken word highlighted */
+const chunks = TIMING.lines.flatMap((l) => { const o = []; let c = [];
+  l.words.forEach((x, i) => { c.push(x); const n = c.map((y) => y[0]).join(' ').length, left = l.words.slice(i + 1).map((y) => y[0]).join(' ').length;
+    if ((/[।?!]$/.test(x[0]) && n > 14 && left > 12) || (n >= 40 && left > 12)) { o.push(c); c = []; } }); if (c.length) o.push(c);
+  return o.map((words) => ({ words, a: words[0][1], b: words.at(-1)[2] })); });
+let last = null;
+window.duration = TIMING.duration;
+window.render = (t) => {
+  let live = false;
+  scenes.forEach((s) => { const on = t >= s.from && t < s.to; s.el.style.display = on ? 'block' : 'none'; if (!on) return;
+    s.draw(t - s.from); const k = p(t, s.from, .3); s.el.style.opacity = s === scenes[0] || (s.clip && 1) ? 1 : k;
+    if (s.clip) { live = true; view.style.display = 'block'; view.contentWindow.seek(s.clip, t - s.from); } });
+  if (!live) view.style.display = 'none';
+  cap.className = live ? 'v' : '';
+  let i = chunks.findIndex((c, n) => t < (chunks[n + 1]?.a ?? 1e9) - .06); const c = chunks[i];
+  cap.innerHTML = c && t >= c.a - .15 && t < c.b + .9 ? `<span class="box">${c.words.map((x, n) => `<span class="w${t >= x[1] - .04 && t < (c.words[n + 1]?.[1] ?? x[2] + .1) - .04 ? ' on' : ''}">${x[0].replace(/[০-৯]/g, (d) => d.charCodeAt() - 0x9E6)}</span>`).join(' ')}</span>` : '';
+};
+window.ready = (async () => {
+  await Promise.all(['600 40px Head', '600 40px Bn'].map((f) => document.fonts.load(f, 'Aঅ')));
+  await Promise.all([...document.images].map((i) => i.decode()));
+  while (!view.contentWindow?.viewerReady) await new Promise((r) => setTimeout(r, 40));
+  view.style.display = 'block'; await new Promise((r) => setTimeout(r, 900));
+  render(0); return true;
+})();
+</script>

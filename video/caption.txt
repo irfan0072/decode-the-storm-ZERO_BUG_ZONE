@@ -1,0 +1,66 @@
+একটা দুর্যোগ এলাকা। ২৪০ tick সময়। আর প্রতি map-এ ১৪৫ থেকে ২০৫টা order!
+সব order deliver করা... কোনো fleet-এর পক্ষেই সম্ভব না।
+তাহলে কোনটা নেব, আর কোনটা ছাড়ব?
+
+আমরা team Zero Bug Zone। আমাদের bot প্রতি tick-এ পুরো fleet-এর plan নতুন করে সাজায়, কিন্তু চালায় শুধু প্রথম step।
+কেন? কারণ fixed route বানালে, একটা নতুন order বা storm এলেই সেটা অচল!
+
+প্রতিটা trip-এর লাভ থেকে সময় আর battery-র খরচ বাদ দিই।
+ফল? চারটা public map-এ CRITICAL order-এর ৯০% deliver হয়েছে। আর STANDARD-এর ৪৬%।
+
+Fleet-এ শুধু দ্রুত Scout নিলেই তো হয়, তাই না? না।
+১৪টা test map-এ বেশি Scout নিয়ে average ৬০১, আর balanced fleet-এ ৬৫৯।
+Scout দ্রুত ঠিকই, কিন্তু ৪ কেজির বেশি তুলতে পারে না।
+
+Battery-তে trip-এর হিসাব করা খরচের সাথে ৮ unit reserve রাখি।
+৫ করেও দেখেছি, পরিষ্কার লাভ পাইনি। তাই নিরাপদটাই রেখেছি।
+
+চলুন, আসল replay দেখি! Gale Corridor, tick ২৫।
+D02 Scout charge শেষ না করেই ছুটল recon zone-এর দিকে। Tick ২৮... scan! ৬টা hidden order খুলে গেল।
+আর tick ৪১-এ, এই Scout নিজেই তার একটা CRITICAL order সময়মতো পৌঁছে দিল।
+
+একই map, tick ১০২। D03 Scout-এর সোজা পথটা storm-এর ভেতর দিয়ে।
+Storm-এ battery খরচ ২.৪ গুণ! তাই bot পাশ দিয়ে ঘুরে hub H3-তে পৌঁছাল।
+রাস্তা একটু বাড়ল, কিন্তু storm-এ ঢুকতে হলো না।
+
+এবার Cold Chain Surge, tick ১২৩। সামনে active no-fly zone।
+সোজা গেলে ভেতরে ঢুকে যেত, আর safety score কমত।
+D02 cargo নিয়ে zone-এর কিনারা ঘেঁষে বেরিয়ে গেল। Violation? শূন্য।
+
+এই map-এই tick ৯০ থেকে ১৩৫, hub H1-এ power নেই।
+বেশ কয়েকটা drone তখন H2 আর H3-তে গিয়ে charge নিচ্ছে।
+তবু এই সময়েও ৩০টা delivery হয়েছে!
+
+শেষে Frontier Relay, আমাদের সবচেয়ে কঠিন map।
+D07 Runner দুটো order নিয়ে বের হলো। একটা drop করল, battery কমে গেল...
+Tick ১৫১-তে relay hub H3-এর power ফিরল। আর D07 প্রায় তখনই সেখানে পৌঁছাল!
+Charge নিয়ে দ্বিতীয় order-টাও পৌঁছে দিল।
+
+চার map মিলিয়ে public score ৬৮৭.৬।
+Crash শূন্য। NFZ violation শূন্য। Invalid action শূন্য।
+
+কিন্তু private map তো আমরা দেখিনি! তাই নিজেরাই hidden map-এর মতো test map বানিয়েছি।
+আলাদা রাখা ২৯টা map-এ আমাদের প্রথম rule-based bot পেয়েছিল ৬৩২। এখনকার bot? ৬৯৫।
+
+কম budget-এর map-এ average ৬৯৮। কম pad আর blackout-এর map-এ ৭১৫।
+Public map-এর তিনটা recon zone-ই scan হয়েছে, তাই সব hidden order আমাদের plan-এ এসেছে।
+
+একটা ভুলও ধরেছি।
+Cold Chain-এ ৯টা Scout-এর fleet public score বাড়িয়েছিল। দেখতে দারুণ!
+কিন্তু ওই map-এর ৮টা বদলানো version-এ তার average ৭১২। আর ৭ Scout, ৪ Runner-এর ৭৪২।
+তাই fleet বদলে ফেলেছি।
+
+আলাদা রাখা মোট ৫৮টা map-এ একটাও crash হয়নি।
+কারণ ওড়ার আগেই bot হিসাব করে, wind, storm আর no-fly zone পেরিয়ে hub-এ ফেরার battery থাকবে কিনা।
+Wind মাত্র ২০ tick আগে জানা যায়, তাই লম্বা trip-এ বাড়তি battery ধরে রাখি।
+
+এবার সত্যি কথা। আমাদের দুর্বলতাও আছে।
+সাড়ে সাত কেজির বেশি order-এর মাত্র ২১% deliver করতে পারি।
+লম্বা relay map-এ score সবচেয়ে কম। আর blackout-এ কিছু drone বিদ্যুৎহীন hub-এই বসে থাকে।
+Relay hub-এ আমরা charge নিই, কিন্তু এক drone থেকে আরেক drone-এ cargo হাতবদল bot এখনো plan করে না।
+
+Public score-এ একটু ভাগ্যও আছে! ২০টা random seed-এর average ৬৮০, আমরা সেরাটা নিয়েছি।
+
+প্রথম bot লিখেছে ChatGPT, planner, test আর এই video-র graphics করেছে Claude Code।
+আর আমরা ঠিক করেছি কোনটা আগে, hidden map-এর performance, আর zero crash।
+আমরা Zero Bug Zone। ধন্যবাদ।

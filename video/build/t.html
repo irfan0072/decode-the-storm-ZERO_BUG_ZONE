@@ -1,0 +1,4 @@
+<!doctype html><meta charset="utf-8"><style>*{margin:0}body{width:1920px;height:1080px;overflow:hidden}iframe{border:0;width:1920px;height:1080px}</style><script src="replays.js"></script><iframe id=f src="viewer.html"></iframe>
+<script>const C=[{key:1,map:'02',from:22,to:30,len:6,id:'D02_S',zoom:0,labels:1,sensors:1},{key:2,map:'02',from:101,to:111,len:7,id:'D03_S',zoom:1.6},{key:3,map:'03',from:122,to:132,len:7,id:'D02_S',zoom:1.6}];
+window.ready=new Promise(r=>{const g=()=>f.contentWindow&&f.contentWindow.viewerReady?setTimeout(()=>r(true),900):setTimeout(g,50);g()});
+window.render=(t)=>{const i=Math.floor(t/10);f.contentWindow.seek(C[i],t-i*10)}</script>

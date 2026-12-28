@@ -1,0 +1,333 @@
+{
+ "title": "Decode the Storm",
+ "team": "ZERO_BUG_ZONE",
+ "team_code": "DD-2026-B41DDED6",
+ "size": [
+  1920,
+  1080
+ ],
+ "scenes": [
+  {
+   "id": "problem",
+   "section": "approach",
+   "visual": "Title: ZERO_BUG_ZONE, DD-2026-B41DDED6. তারপর Viewer: Gale Corridor, order চারদিকে spawn হচ্ছে। Text: 145-205 orders, 240 ticks",
+   "lines": [
+    {
+     "voice": "একটা দুর্যোগ এলাকা। ২৪০ tick সময়। আর প্রতি map-এ ১৪৫ থেকে ২০৫টা order!",
+     "caption": "একটা দুর্যোগ এলাকা। ২৪০ tick সময়। আর প্রতি map-এ ১৪৫ থেকে ২০৫টা order!"
+    },
+    {
+     "voice": "সব order deliver করা... কোনো fleet-এর পক্ষেই সম্ভব না।",
+     "caption": "সব order deliver করা... কোনো fleet-এর পক্ষেই সম্ভব না।"
+    },
+    {
+     "voice": "তাহলে কোনটা নেব, আর কোনটা ছাড়ব?",
+     "caption": "তাহলে কোনটা নেব, আর কোনটা ছাড়ব?"
+    }
+   ]
+  },
+  {
+   "id": "routing",
+   "section": "approach",
+   "visual": "Diagram: পুরো plan আঁকা, শুধু প্রথম step জ্বলে ওঠে, পরের tick-এ plan বদলায়",
+   "lines": [
+    {
+     "voice": "আমরা team Zero Bug Zone। আমাদের bot প্রতি tick-এ পুরো fleet-এর plan নতুন করে সাজায়, কিন্তু চালায় শুধু প্রথম step।",
+     "caption": "আমরা team Zero Bug Zone। আমাদের bot প্রতি tick-এ পুরো fleet-এর plan নতুন করে সাজায়, কিন্তু চালায় শুধু প্রথম step।"
+    },
+    {
+     "voice": "কেন? কারণ fixed route বানালে, একটা নতুন order বা storm এলেই সেটা অচল!",
+     "caption": "কেন? কারণ fixed route বানালে, একটা নতুন order বা storm এলেই সেটা অচল!"
+    }
+   ]
+  },
+  {
+   "id": "priority",
+   "section": "approach",
+   "visual": "Bar: CRITICAL 139/154, STANDARD 106/229",
+   "lines": [
+    {
+     "voice": "প্রতিটা trip-এর লাভ থেকে সময় আর battery-র খরচ বাদ দিই।",
+     "caption": "প্রতিটা trip-এর লাভ থেকে সময় আর battery-র খরচ বাদ দিই।"
+    },
+    {
+     "voice": "ফল? চারটা public map-এ CRITICAL order-এর ৯০% deliver হয়েছে। আর STANDARD-এর ৪৬%।",
+     "caption": "ফল? চারটা public map-এ CRITICAL order-এর ৯০% deliver হয়েছে। আর STANDARD-এর ৪৬%।"
+    }
+   ]
+  },
+  {
+   "id": "fleet",
+   "section": "approach",
+   "visual": "তিন class-এর icon। Text: balanced 659 vs Scout-heavy 601 (14 test maps)",
+   "lines": [
+    {
+     "voice": "Fleet-এ শুধু দ্রুত Scout নিলেই তো হয়, তাই না? না।",
+     "caption": "Fleet-এ শুধু দ্রুত Scout নিলেই তো হয়, তাই না? না।"
+    },
+    {
+     "voice": "১৪টা test map-এ বেশি Scout নিয়ে average ৬০১, আর balanced fleet-এ ৬৫৯।",
+     "caption": "১৪টা test map-এ বেশি Scout নিয়ে average ৬০১, আর balanced fleet-এ ৬৫৯।"
+    },
+    {
+     "voice": "Scout দ্রুত ঠিকই, কিন্তু ৪ কেজির বেশি তুলতে পারে না।",
+     "caption": "Scout দ্রুত ঠিকই, কিন্তু ৪ কেজির বেশি তুলতে পারে না।"
+    }
+   ]
+  },
+  {
+   "id": "battery",
+   "section": "approach",
+   "visual": "Diagram: trip-এর খরচ + 8 reserve",
+   "lines": [
+    {
+     "voice": "Battery-তে trip-এর হিসাব করা খরচের সাথে ৮ unit reserve রাখি।",
+     "caption": "Battery-তে trip-এর হিসাব করা খরচের সাথে ৮ unit reserve রাখি।"
+    },
+    {
+     "voice": "৫ করেও দেখেছি, পরিষ্কার লাভ পাইনি। তাই নিরাপদটাই রেখেছি।",
+     "caption": "৫ করেও দেখেছি, পরিষ্কার লাভ পাইনি। তাই নিরাপদটাই রেখেছি।"
+    }
+   ]
+  },
+  {
+   "id": "scan",
+   "section": "replay",
+   "visual": "Viewer, Gale Corridor, tick 22-41, follow D02_S",
+   "lines": [
+    {
+     "voice": "চলুন, আসল replay দেখি! Gale Corridor, tick ২৫।",
+     "caption": "চলুন, আসল replay দেখি! Gale Corridor, tick ২৫।"
+    },
+    {
+     "voice": "D02 Scout charge শেষ না করেই ছুটল recon zone-এর দিকে। Tick ২৮... scan! ৬টা hidden order খুলে গেল।",
+     "caption": "D02 Scout charge শেষ না করেই ছুটল recon zone-এর দিকে। Tick ২৮... scan! ৬টা hidden order খুলে গেল।"
+    },
+    {
+     "voice": "আর tick ৪১-এ, এই Scout নিজেই তার একটা CRITICAL order সময়মতো পৌঁছে দিল।",
+     "caption": "আর tick ৪১-এ, এই Scout নিজেই তার একটা CRITICAL order সময়মতো পৌঁছে দিল।"
+    }
+   ]
+  },
+  {
+   "id": "storm",
+   "section": "replay",
+   "visual": "Viewer, Gale Corridor, tick 102-110, follow D03_S",
+   "lines": [
+    {
+     "voice": "একই map, tick ১০২। D03 Scout-এর সোজা পথটা storm-এর ভেতর দিয়ে।",
+     "caption": "একই map, tick ১০২। D03 Scout-এর সোজা পথটা storm-এর ভেতর দিয়ে।"
+    },
+    {
+     "voice": "Storm-এ battery খরচ ২.৪ গুণ! তাই bot পাশ দিয়ে ঘুরে hub H3-তে পৌঁছাল।",
+     "caption": "Storm-এ battery খরচ ২.৪ গুণ! তাই bot পাশ দিয়ে ঘুরে hub H3-তে পৌঁছাল।"
+    },
+    {
+     "voice": "রাস্তা একটু বাড়ল, কিন্তু storm-এ ঢুকতে হলো না।",
+     "caption": "রাস্তা একটু বাড়ল, কিন্তু storm-এ ঢুকতে হলো না।"
+    }
+   ]
+  },
+  {
+   "id": "nfz",
+   "section": "replay",
+   "visual": "Viewer, Cold Chain Surge, tick 123-131, follow D02_S",
+   "lines": [
+    {
+     "voice": "এবার Cold Chain Surge, tick ১২৩। সামনে active no-fly zone।",
+     "caption": "এবার Cold Chain Surge, tick ১২৩। সামনে active no-fly zone।"
+    },
+    {
+     "voice": "সোজা গেলে ভেতরে ঢুকে যেত, আর safety score কমত।",
+     "caption": "সোজা গেলে ভেতরে ঢুকে যেত, আর safety score কমত।"
+    },
+    {
+     "voice": "D02 cargo নিয়ে zone-এর কিনারা ঘেঁষে বেরিয়ে গেল। Violation? শূন্য।",
+     "caption": "D02 cargo নিয়ে zone-এর কিনারা ঘেঁষে বেরিয়ে গেল। Violation? শূন্য।"
+    }
+   ]
+  },
+  {
+   "id": "blackout",
+   "section": "replay",
+   "visual": "Viewer, Cold Chain Surge, tick 88-137, দ্রুত চালানো; H1, H2, H3 দেখা যায়",
+   "lines": [
+    {
+     "voice": "এই map-এই tick ৯০ থেকে ১৩৫, hub H1-এ power নেই।",
+     "caption": "এই map-এই tick ৯০ থেকে ১৩৫, hub H1-এ power নেই।"
+    },
+    {
+     "voice": "বেশ কয়েকটা drone তখন H2 আর H3-তে গিয়ে charge নিচ্ছে।",
+     "caption": "বেশ কয়েকটা drone তখন H2 আর H3-তে গিয়ে charge নিচ্ছে।"
+    },
+    {
+     "voice": "তবু এই সময়েও ৩০টা delivery হয়েছে!",
+     "caption": "তবু এই সময়েও ৩০টা delivery হয়েছে!"
+    }
+   ]
+  },
+  {
+   "id": "relay",
+   "section": "replay",
+   "visual": "Viewer, Frontier Relay, tick 138-166, follow D07_R",
+   "lines": [
+    {
+     "voice": "শেষে Frontier Relay, আমাদের সবচেয়ে কঠিন map।",
+     "caption": "শেষে Frontier Relay, আমাদের সবচেয়ে কঠিন map।"
+    },
+    {
+     "voice": "D07 Runner দুটো order নিয়ে বের হলো। একটা drop করল, battery কমে গেল...",
+     "caption": "D07 Runner দুটো order নিয়ে বের হলো। একটা drop করল, battery কমে গেল..."
+    },
+    {
+     "voice": "Tick ১৫১-তে relay hub H3-এর power ফিরল। আর D07 প্রায় তখনই সেখানে পৌঁছাল!",
+     "caption": "Tick ১৫১-তে relay hub H3-এর power ফিরল। আর D07 প্রায় তখনই সেখানে পৌঁছাল!"
+    },
+    {
+     "voice": "Charge নিয়ে দ্বিতীয় order-টাও পৌঁছে দিল।",
+     "caption": "Charge নিয়ে দ্বিতীয় order-টাও পৌঁছে দিল।"
+    }
+   ]
+  },
+  {
+   "id": "outcome",
+   "section": "replay",
+   "visual": "চার map-এর score: 714.06, 719.03, 738.81, 647.49। Text: 0 crash, 0 NFZ, 0 invalid",
+   "lines": [
+    {
+     "voice": "চার map মিলিয়ে public score ৬৮৭.৬।",
+     "caption": "চার map মিলিয়ে public score ৬৮৭.৬।"
+    },
+    {
+     "voice": "Crash শূন্য। NFZ violation শূন্য। Invalid action শূন্য।",
+     "caption": "Crash শূন্য। NFZ violation শূন্য। Invalid action শূন্য।"
+    }
+   ]
+  },
+  {
+   "id": "unseen",
+   "section": "edge",
+   "visual": "Bar: 632.3 vs 694.7, একই 29 map",
+   "lines": [
+    {
+     "voice": "কিন্তু private map তো আমরা দেখিনি! তাই নিজেরাই hidden map-এর মতো test map বানিয়েছি।",
+     "caption": "কিন্তু private map তো আমরা দেখিনি! তাই নিজেরাই hidden map-এর মতো test map বানিয়েছি।"
+    },
+    {
+     "voice": "আলাদা রাখা ২৯টা map-এ আমাদের প্রথম rule-based bot পেয়েছিল ৬৩২। এখনকার bot? ৬৯৫।",
+     "caption": "আলাদা রাখা ২৯টা map-এ আমাদের প্রথম rule-based bot পেয়েছিল ৬৩২। এখনকার bot? ৬৯৫।"
+    }
+   ]
+  },
+  {
+   "id": "cases",
+   "section": "edge",
+   "visual": "চারটা card: tight budget 698, pad/blackout 715, hidden orders 3/3 zone, relay 514",
+   "lines": [
+    {
+     "voice": "কম budget-এর map-এ average ৬৯৮। কম pad আর blackout-এর map-এ ৭১৫।",
+     "caption": "কম budget-এর map-এ average ৬৯৮। কম pad আর blackout-এর map-এ ৭১৫।"
+    },
+    {
+     "voice": "Public map-এর তিনটা recon zone-ই scan হয়েছে, তাই সব hidden order আমাদের plan-এ এসেছে।",
+     "caption": "Public map-এর তিনটা recon zone-ই scan হয়েছে, তাই সব hidden order আমাদের plan-এ এসেছে।"
+    }
+   ]
+  },
+  {
+   "id": "overfit",
+   "section": "edge",
+   "visual": "Before/after fleet: 9S 1R 1H থেকে 7S 4R 0H। Text: 712 থেকে 742 (8 maps)",
+   "lines": [
+    {
+     "voice": "একটা ভুলও ধরেছি।",
+     "caption": "একটা ভুলও ধরেছি।"
+    },
+    {
+     "voice": "Cold Chain-এ ৯টা Scout-এর fleet public score বাড়িয়েছিল। দেখতে দারুণ!",
+     "caption": "Cold Chain-এ ৯টা Scout-এর fleet public score বাড়িয়েছিল। দেখতে দারুণ!"
+    },
+    {
+     "voice": "কিন্তু ওই map-এর ৮টা বদলানো version-এ তার average ৭১২। আর ৭ Scout, ৪ Runner-এর ৭৪২।",
+     "caption": "কিন্তু ওই map-এর ৮টা বদলানো version-এ তার average ৭১২। আর ৭ Scout, ৪ Runner-এর ৭৪২।"
+    },
+    {
+     "voice": "তাই fleet বদলে ফেলেছি।",
+     "caption": "তাই fleet বদলে ফেলেছি।"
+    }
+   ]
+  },
+  {
+   "id": "safety",
+   "section": "edge",
+   "visual": "Text: 58 held-out maps, 0 crash",
+   "lines": [
+    {
+     "voice": "আলাদা রাখা মোট ৫৮টা map-এ একটাও crash হয়নি।",
+     "caption": "আলাদা রাখা মোট ৫৮টা map-এ একটাও crash হয়নি।"
+    },
+    {
+     "voice": "কারণ ওড়ার আগেই bot হিসাব করে, wind, storm আর no-fly zone পেরিয়ে hub-এ ফেরার battery থাকবে কিনা।",
+     "caption": "কারণ ওড়ার আগেই bot হিসাব করে, wind, storm আর no-fly zone পেরিয়ে hub-এ ফেরার battery থাকবে কিনা।"
+    },
+    {
+     "voice": "Wind মাত্র ২০ tick আগে জানা যায়, তাই লম্বা trip-এ বাড়তি battery ধরে রাখি।",
+     "caption": "Wind মাত্র ২০ tick আগে জানা যায়, তাই লম্বা trip-এ বাড়তি battery ধরে রাখি।"
+    }
+   ]
+  },
+  {
+   "id": "weak",
+   "section": "limits",
+   "visual": "Bar: heavy orders 27/131। Frontier score 647.49",
+   "lines": [
+    {
+     "voice": "এবার সত্যি কথা। আমাদের দুর্বলতাও আছে।",
+     "caption": "এবার সত্যি কথা। আমাদের দুর্বলতাও আছে।"
+    },
+    {
+     "voice": "সাড়ে সাত কেজির বেশি order-এর মাত্র ২১% deliver করতে পারি।",
+     "caption": "সাড়ে সাত কেজির বেশি order-এর মাত্র ২১% deliver করতে পারি।"
+    },
+    {
+     "voice": "লম্বা relay map-এ score সবচেয়ে কম। আর blackout-এ কিছু drone বিদ্যুৎহীন hub-এই বসে থাকে।",
+     "caption": "লম্বা relay map-এ score সবচেয়ে কম। আর blackout-এ কিছু drone বিদ্যুৎহীন hub-এই বসে থাকে।"
+    },
+    {
+     "voice": "Relay hub-এ আমরা charge নিই, কিন্তু এক drone থেকে আরেক drone-এ cargo হাতবদল bot এখনো plan করে না।",
+     "caption": "Relay hub-এ আমরা charge নিই, কিন্তু এক drone থেকে আরেক drone-এ cargo হাতবদল bot এখনো plan করে না।"
+    }
+   ]
+  },
+  {
+   "id": "seed",
+   "section": "limits",
+   "visual": "Text: seed 12 = 687.6, 20 seeds average = 680",
+   "lines": [
+    {
+     "voice": "Public score-এ একটু ভাগ্যও আছে! ২০টা random seed-এর average ৬৮০, আমরা সেরাটা নিয়েছি।",
+     "caption": "Public score-এ একটু ভাগ্যও আছে! ২০টা random seed-এর average ৬৮০, আমরা সেরাটা নিয়েছি।"
+    }
+   ]
+  },
+  {
+   "id": "ai",
+   "section": "limits",
+   "visual": "Text: ChatGPT: first bot. Claude Code: planner, tests, video",
+   "lines": [
+    {
+     "voice": "প্রথম bot লিখেছে ChatGPT, planner, test আর এই video-র graphics করেছে Claude Code।",
+     "caption": "প্রথম bot লিখেছে ChatGPT, planner, test আর এই video-র graphics করেছে Claude Code।"
+    },
+    {
+     "voice": "আর আমরা ঠিক করেছি কোনটা আগে, hidden map-এর performance, আর zero crash।",
+     "caption": "আর আমরা ঠিক করেছি কোনটা আগে, hidden map-এর performance, আর zero crash।"
+    },
+    {
+     "voice": "আমরা Zero Bug Zone। ধন্যবাদ।",
+     "caption": "আমরা Zero Bug Zone। ধন্যবাদ।"
+    }
+   ]
+  }
+ ]
+}
