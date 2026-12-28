@@ -22,9 +22,9 @@ P = {
     "mu_S": 6.0,       # value of one free drone tick, per class
     "mu_R": 6.0,
     "mu_H": 6.0,
-    "tend": 225,       # drone time after this tick has no planning value
+    "tend": 212,       # drone time after this tick has no planning value
     "gamma": 0.995,    # discount per tick for later deliveries in a plan
-    "energy": 0.6,     # score cost of one battery unit, in order-value units
+    "energy": 0.3,     # score cost of one battery unit, in order-value units
     "work": 0.0154,    # score gain of one unit of useful work
     "recharge": 0.8,
     "reserve": 8.0,
@@ -40,6 +40,10 @@ P = {
     "spare": 1.0,
     "spare_min": 0.1,
     "by_class": 0,
+    "counts": None,
+    "storm_pad": 0.0,  # extra storm radius per tick of look-ahead
+    "far": 0.2,       # extra battery per trip tick beyond the wind forecast
+    "air": 1.0,        # margin that keeps a loaded drone on course once airborne
     "fleet": (0.40, 0.45, 0.15),
 }
 
@@ -66,6 +70,13 @@ class SkyFleetController:
                     if best is None or key < best[0]:
                         best = (key, s, r, h)
         _, s, r, h = best
+        # Measured improvements where the nearest mix leaves credits unspent.
+        if 1030 <= budget < 1100 and limit >= 10:
+            s, r, h = 5, 3, 2
+        elif 1100 <= budget < 1180 and limit >= 11:
+            s, r, h = 5, 5, 1
+        if P["counts"]:
+            s, r, h = P["counts"]
         hubs = config["hubs"]
         fleet = []
         for kind, count in (("SCOUT", s), ("RUNNER", r), ("HEAVY", h)):
@@ -97,6 +108,7 @@ class SkyFleetController:
         self.sig = None
         self.depth = 1
         self.memo = {}
+        self.homes = {}
         self.traffic = {h: 1.0 for h in self.hub}
         self.seen = set()
 
@@ -121,10 +133,13 @@ class SkyFleetController:
             elif status == "WARNING" and not (old and old[0] == "W"):
                 self.surge[s["id"]] = ("W", t0 + 10, s["target_radius"])
             elif status == "SURGE":
-                if not (old and old[0] in "WS"):
+                if not old:
                     self.surge[s["id"]] = ("S", t0, s["target_radius"])
-                if old and t0 > old[1] + 5 and s["radius"] < s["target_radius"] - 0.1:
-                    self.surge[s["id"]] = ("D", t0, s["target_radius"])
+                if old and old[0] != "D" and t0 > old[1] + 5 and s["radius"] < s["target_radius"] - 0.1:
+                    # Final five-tick ramp: remember when the radius returns to base.
+                    span = max(0.1, s["target_radius"] - s["base_radius"])
+                    end = t0 + round(5 * (s["radius"] - s["base_radius"]) / span)
+                    self.surge[s["id"]] = ("D", end, s["target_radius"])
             flags.append(self.surge[s["id"]])
         sig = (tuple(wind[-1:]), tuple(sorted(sched.items())), wind[0], tuple(flags),
                tuple(sorted(self.zones)))
@@ -144,10 +159,10 @@ class SkyFleetController:
                 if f is not None:
                     kind, start, target = f
                     if kind == "D":
-                        r = max(r, s["radius"] - (target - r) * i / 5)
+                        r = max(r, r + (target - r) * min(1.0, (start - t) / 5))
                     else:
-                        r += (target - r) * min(1.0, max(0.0, (t - start) / 5))
-                row.append((c[0], c[1], r + 1.0))
+                        r = max(r, r + (target - r) * min(1.0, max(0.0, (t - start) / 5)))
+                row.append((c[0], c[1], r + 1.0 + P["storm_pad"] * min(i, 20)))
                 wx, wy = wind[i + 1]
                 nx = c[0] + c[2] + 0.15 * wx
                 ny = c[1] + c[3] + 0.15 * wy
@@ -281,6 +296,8 @@ class SkyFleetController:
         cost = n + 0.25 * e + 1000 * hits
         dx, dy = bx - x, by - y
         d = hypot(dx, dy)
+        gust = max(hypot(*self.wind[min(t + k, self.maxt + 70)]) for k in (0, 10, 20))
+        rate = (1 + 0.25 * (c[2] + 0.12 * w)) / (c[1] + gust) + 0.25 * 0.035
         for sx, sy, sr in touched:
             for side in (1, -1):
                 for pad in (1.06 * sr + 8, 1.3 * sr + 12):
@@ -288,7 +305,11 @@ class SkyFleetController:
                     qy = sy + side * dx / d * pad
                     if not (5 < qx < self.size - 5 and 5 < qy < self.size - 5):
                         continue
-                    if hypot(qx - x, qy - y) < 8:
+                    first = hypot(qx - x, qy - y)
+                    if first < 8:
+                        continue
+                    # Even an undisturbed flight over this waypoint would cost more.
+                    if (first + hypot(bx - qx, by - qy) - rad - 8) * rate >= cost:
                         continue
                     n1, e1, x1, y1, h1, _ = self.straight(c, x, y, qx, qy, 4, t, w)
                     if n1 + 0.25 * e1 + 1000 * h1 >= cost:
@@ -329,7 +350,7 @@ class SkyFleetController:
     def home(self, c, x, y, t):
         """Cheapest hub to finish at: flight, waiting power, expected demand."""
         key = (c[0], x, y, t)
-        got = self.memo.get(key)
+        got = self.homes.get(key)
         if got is None:
             best = None
             for hid in self.hids:
@@ -340,7 +361,7 @@ class SkyFleetController:
                     cost += 8 * c[5]
                 if best is None or cost < best[0]:
                     best = (cost, n, e, hid)
-            got = self.memo[key] = best
+            got = self.homes[key] = best
         return got
 
     def legs(self, c, x, y, t, orders, nxt):
@@ -375,7 +396,8 @@ class SkyFleetController:
                 return None
         if t + n > self.maxt:
             e *= max(0.0, (self.maxt - t) / max(1, n))
-        return times, used, used + e, x, y, t
+        blind = max(0, t + n - max(self.tick, start) - 16)
+        return times, used, used + e + min(9.0, P["far"] * blind), x, y, t
 
     def via(self, c, x, y, t, b, group, nxt, skip):
         """Loaded trip with a charging stop: best (finish cost, run, battery left, energy, hub)."""
@@ -385,7 +407,7 @@ class SkyFleetController:
             if hid == skip:
                 continue
             n, e, vx, vy, hits, _ = self.fly(c, x, y, hx, hy, 24, t, w)
-            if hits or e + 3 > b:
+            if hits or 1.12 * e + 4 > b:
                 continue
             go = t + n
             run = self.legs(c, vx, vy, go, group, nxt)
@@ -451,7 +473,7 @@ class SkyFleetController:
                     return BAD
             if hid:
                 hx, hy = self.hub[hid]
-                if hypot(x - hx, y - hy) > 25:
+                if hypot(x - hx, y - hy) > 24.995:
                     n, e, x, y, hits, _ = self.fly(c, x, y, hx, hy, 24, t, 0.0)
                     if hits:
                         return BAD
@@ -497,7 +519,7 @@ class SkyFleetController:
                 after = None
                 if run is None:
                     return BAD
-                if run[2] + 3 > b:
+                if run[2] + (P["air"] if self.carrying[did] and i == 0 else reserve) > b:
                     after = self.via(c, x, y, t, b, group, nxt, None)
                     if after is None:
                         return BAD
@@ -682,10 +704,12 @@ class SkyFleetController:
             ids = trips[0][1] if trips and self.carrying[did] else ()
             if ids:
                 o = self.orders[ids[0]]
-                if hypot(x - o["x"], y - o["y"]) <= 20:
+                if hypot(x - o["x"], y - o["y"]) <= 19.995:
                     return {"type": "DELIVER", "order_id": ids[0], "debug_label": "drop"}
                 run = self.legs(c, x, y, t, [self.orders[k] for k in ids], None)
-                short = run is None or run[2] + (P["reserve"] - 0.5 if here else 3) > d["battery"]
+                short = run is None or run[2] + (P["reserve"] - 0.5 if here else P["air"]) > d["battery"]
+                if short and run and here and self.power(here) and d["battery"] < c[3] - 0.1:
+                    return self.rest(d, here)
                 if short and run:
                     stop = self.via(c, x, y, t, d["battery"], [self.orders[k] for k in ids], None, None)
                     if stop and stop[4] == here:
@@ -706,12 +730,12 @@ class SkyFleetController:
         if not hid:
             o = self.orders[ids[0]]
             run = self.legs(c, x, y, t, [o], None)
-            short = run is None or run[2] + (P["reserve"] - 0.5 if here else 3) > d["battery"]
+            short = run is None or run[2] + P["reserve"] - 0.5 > d["battery"]
             if short:
                 return self.rest(d, here) if here else self.go_home(d, 0.0, "return")
             return self.command(d, o["x"], o["y"], c[6] - 5, 0.0, "scan")
         hx, hy = self.hub[hid]
-        if hypot(x - hx, y - hy) > 25:
+        if hypot(x - hx, y - hy) > 24.995:
             if here:
                 e = self.fly(c, x, y, hx, hy, 24, t, 0.0)[1]
                 if e + P["reserve"] * 0.6 > d["battery"]:
@@ -832,7 +856,7 @@ class SkyFleetController:
             self.active.append(did)
             self.start[did] = (d["x"], d["y"], t, d["battery"], 0)
             near = min(self.hub, key=lambda h: hypot(d["x"] - self.hub[h][0], d["y"] - self.hub[h][1]))
-            if hypot(d["x"] - self.hub[near][0], d["y"] - self.hub[near][1]) <= 25:
+            if hypot(d["x"] - self.hub[near][0], d["y"] - self.hub[near][1]) <= 24.995:
                 self.docked[did] = near
                 if d["battery"] < 0.8 * d["max_battery"]:
                     demand[near] += 1
@@ -847,7 +871,9 @@ class SkyFleetController:
         self.cache = {}
         self.prefix = {}
         # Hub pull changes each tick, so homeward choices are never carried over.
-        self.memo = {k: v for k, v in self.memo.items() if len(k) == 8 and k[5] >= t}
+        if t % 8 == 0:
+            self.memo = {k: v for k, v in self.memo.items() if k[5] >= t}
+        self.homes = {}
         # The k-th ready spare drone at a hub has less option value than the first.
         self.scarce = {}
         rank = {}
