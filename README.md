@@ -1,119 +1,158 @@
-# Decode the Storm — Participant Guide
+<div align="center">
 
-**Decode December Final Round** · Engine `2.1.0` · 5 hours · 40 teams · AI & coding agents allowed · Top-3 podium selection
+# Decode the Storm — `ZERO_BUG_ZONE`
 
-You draft and command a heterogeneous fleet of delivery drones across a `1000 x 1000` disaster zone for `240` simulated ticks. Your controller runs online against unseen, over-subscribed maps (`145–205` orders each) featuring wind shifts, wind-coupled surging storms, dynamic no-fly zones (NFZs), hub power blackouts, perishable cold-chain cargo, hub-to-hub relays, and passive reconnaissance zones.
+**Decode December Final Round** · **Engine `2.1.0`** · **Python `3.9+`**
 
-Do not modify files inside `skyfleet/` or `scenarios/`. Official evaluation runs only your single submitted `.py` file against the organizer's copy of the engine and scenario suite.
+[![Python 3.9+](https://img.shields.io/badge/Python-3.9%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![Engine v2.1.0](https://img.shields.io/badge/Engine-2.1.0-0F766E)](#)
+[![Pre--Check Passing](https://img.shields.io/badge/Pre--Check-PASS-16A34A)](#benchmark-results)
+[![Public Final 687.64](https://img.shields.io/badge/Public%20Final-687.64-2563EB)](#benchmark-results)
 
-## Setup and quickstart
+Online multi-drone routing and fleet-drafting controller for a `1000 × 1000` disaster zone over `240` deterministic ticks—handling shifting winds, drifting/surging storms, dynamic no-fly zones (NFZs), hub power blackouts, cold-chain perishables, hub-to-hub relays, and passive recon zones.
 
-Requirements: Python 3.9 or newer (`numpy` is optional and pre-installed on the judging machine). The starter `bot.py` includes `from __future__ import annotations` so PEP 604 union syntax (`|`) works cleanly on Python 3.9+.
+</div>
 
-Run commands from inside the `participant/` folder. On Windows use `py`; on macOS or Linux use `python3`.
+---
+
+## Table of Contents
+
+- [Architecture & Strategy](#architecture--strategy)
+- [Benchmark Results](#benchmark-results)
+- [Quickstart](#quickstart)
+- [Repository Layout](#repository-layout)
+- [Scoring & Evaluation](#scoring--evaluation)
+- [Sandbox Rules & Submission Checklist](#sandbox-rules--submission-checklist)
+- [Documentation](#documentation)
+
+---
+
+## Architecture & Strategy
+
+Our submission lives in [`DD-2026-B41DDED6.py`](DD-2026-B41DDED6.py) (identical to [`bot.py`](bot.py), defining `class SkyFleetController`), designed to generalize across unseen layouts, budgets, and hazards:
+
+- **Topology-Aware Fleet Drafting (`select_fleet`)**: Searches valid combinations within the scenario's budget and `max_fleet_size`, adapting the target mix based on hub geometry—shifting toward Heavy-capable capacity on off-center (`one_sided`) networks `(0.30, 0.30, 0.40)`, Scout/Runner speed on compact low-pad maps `(0.55, 0.45, 0.0)`, and `(0.40, 0.45, 0.15)` otherwise.
+- **Rolling-Horizon Planning (`decide`)**: Maintains a multi-trip plan (`max_trips = 2`, `max_batch = 5`) per drone and improves it each tick using a seeded **ruin-and-recreate** search (`random.Random(20261228)`, `iters = 16`, `budget = 800000`), executing only the immediate next step so plans adapt immediately to newly spawned or revealed orders.
+- **Forward Flight & Hazard Model**: Simulates trips against `wind_forecast`, drifting/surging storm circles, active/upcoming NFZ windows, hub blackouts, and pad availability—enforcing a battery safety reserve (`reserve = 8.0`) plus uncertainty margins (`far = 0.2`, `air = 1.0`) to prevent mid-air crashes.
+- **Time & Value Pricing**: Prices candidate trips by priority-weighted reward (`CRITICAL 4×`, `URGENT 2×`, `STANDARD 1×`), perishable freshness decay, recon value, useful work, and tick/battery opportunity cost.
+- **Replay Observability**: Emits descriptive `debug_label` tags (`load`, `drop`, `abort`, `charge`, `ready`, `finish`) for inspection in Viewer v2.
+
+---
+
+## Benchmark Results
+
+Verified locally with `py run.py --bot DD-2026-B41DDED6.py --check --all` (`AST security`, `sandbox load`, `CPU/wall-clock limits`, and `100% determinism`):
+
+| Scenario | Score | Value (`/450`) | SLA (`/250`) | Efficiency (`/175`) | Safety (`/125`) | Early (`/+60`) | Deliveries | Recon | Crashes / NFZ / Inv | CPU (`ms`) | Fleet |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
+| `pub_01_valley_ops` | **714.06** | 302.7 | 165.3 | 102.9 | 125.0 | +18.1 | 94 / 145 | 0 / 0 | 0 / 0 / 0 | 2812.5 | `5S / 4R / 1H ($990)` |
+| `pub_02_gale_corridor` | **719.03** | 307.0 | 168.0 | 102.1 | 125.0 | +16.9 | 109 / 155 | 1 / 1 | 0 / 0 / 0 | 5500.0 | `5S / 3R / 2H ($1030)` |
+| `pub_03_cold_chain_surge` | **738.81** | 320.3 | 173.7 | 101.5 | 125.0 | +18.3 | 120 / 160 | 1 / 1 | 0 / 0 / 0 | 3500.0 | `7S / 4R / 0H ($1000)` |
+| `pub_04_frontier_relay` | **647.49** | 258.4 | 141.4 | 108.4 | 125.0 | +14.3 | 74 / 145 | 1 / 1 | 0 / 0 / 0 | 8640.6 | `4S / 3R / 3H ($1100)` |
+
+- **Public Average:** `704.85`
+- **Public Minimum:** `647.49` (`pub_04_frontier_relay`)
+- **Public Final (`0.70 × Avg + 0.30 × Min`):** **`687.64`**
+- **Safety & Determinism:** `0` crashes, `0` NFZ violations, `0` invalid actions, `100%` deterministic across repeated sandboxed runs.
+
+---
+
+## Quickstart
+
+**Requirements:** Python `3.9+` (`numpy` is optional and pre-installed on the judging machine). Use `py` on Windows or `python3` on macOS/Linux.
 
 ```bash
-# Run the starter controller on the first public scenario and open Viewer v2
+# Run on a single scenario and launch Viewer v2 in your browser
 py run.py --scenario pub_01_valley_ops --view
 
-# Evaluate your controller across all four public scenarios
+# Evaluate across all four public scenarios
 py run.py --all
 
-# Run AST security, CPU/wall-clock timing, fleet-draft, and determinism checks
+# Run full pre-submission checks (AST security, sandbox, timing, determinism)
 py run.py --check --all
+
+# Test the final submission file
+py run.py --bot DD-2026-B41DDED6.py --check --all
+
+# Export a replay JSON without starting the viewer server (useful for Compare Mode)
+py run.py --scenario pub_01_valley_ops --save-replay viewer/replay.json --no-snapshots
 ```
 
-Useful flags for `run.py`:
-- `--bot path/to/my_bot.py` tests a different controller file instead of `bot.py`.
-- `--no-snapshots` hides the periodic tick table and prints only the final breakdown.
-- `--save-replay path/to/replay.json` writes the replay JSON directly to disk (useful for Compare Mode without launching `--view`).
+> [!TIP]
+> In Viewer v2, press **`V`** to toggle **Video Presentation Mode**, **`Space`** to play/pause, **`←`/`→`** to step tick-by-tick, and **`F`** to follow a selected drone.
 
-## Event format and deliverables
+---
 
-Each team submits **two** deliverables:
-
-1. **Single Python controller file (`<team_code>.py`)** defining `class SkyFleetController` with `__init__(self, config)`, `decide(self, state)`, and optional `select_fleet(self, config)`.
-2. **Explanatory Video (3–5 minutes)** walking through your design, replays, and trade-offs (use your own voice or clear written captions — **no AI-generated voiceovers**). Tip: press `V` in Viewer v2 to enter Video Presentation Mode while recording.
-
-> [!NOTE]
-> Follow the official event announcement for submission portal upload URL, assigned `<team_code>` prefix, and video file format/size limit.
-
-### Final Round composite score (uncapped above 1000)
+## Repository Layout
 
 ```text
-Private Final = 0.70 * Avg(7 private scenarios) + 0.30 * Min(7 private scenarios)
-Public Final  = 0.70 * Avg(4 public scenarios)  + 0.30 * Min(4 public scenarios)
-Video Score   = video_score_100 * 10.0          (weighted at 30%, max 300.0 pts)
-
-Composite     = 0.60 * Private Final + 0.10 * Public Final + 0.30 * (video_score_100 * 10.0)
+.
+├── DD-2026-B41DDED6.py                     # Final SkyFleetController submission file
+├── bot.py                                  # Active SkyFleetController source
+├── run.py                                  # Local runner, self-checker (--check), and Viewer v2 server
+├── skyfleet/                               # Official deterministic engine (v2.1.0), helpers, scorer, sandbox
+├── scenarios/                              # 4 public evaluation maps (pub_01 .. pub_04)
+├── viewer/                                 # Offline Viewer v2 replay console & pixel assets
+├── replays/                                # Saved replays for all 4 public scenarios
+├── video/                                  # Explanatory video build assets, script, audio, and replays
+├── backup/                                 # Earlier baseline & intermediate controllers
+├── docs/                                   # API, physics/scoring, and tooling documentation
+├── VIDEO_PLAN.md                           # 4-minute explanatory video script & replay cues
+└── Decode_the_Storm_Final_Round_Guide.pdf  # Official Final Round guide
 ```
 
-Scenario scores have a `1000` base plus up to `+60.0` uncapped `early_bonus` (no hard `1000` clamp), and pass through uncapped into the Final Round composite.
+> [!CAUTION]
+> Do **not** modify files inside `skyfleet/` or `scenarios/`. Official judging runs only your single submitted `.py` controller against the organizer's copy of the engine and scenario suite.
 
-| Pillar | Weight | Base composite points |
-| :--- | :---: | :---: |
-| Private hidden scenarios (7 maps) | `60%` | `600.0` (uncapped with `early_bonus`) |
-| Public scenarios (4 maps) | `10%` | `100.0` (uncapped with `early_bonus`) |
-| Explanatory video (3–5 min) | `30%` | `300.0` |
+---
 
-### Video rubric (`100%` video score = `30%` of Final Round)
+## Scoring & Evaluation
 
-| Criterion | Video weight | Final Round weight | What judges evaluate |
-| :--- | :---: | :---: | :--- |
-| Strategy & Trade-offs | `35%` | `10.5%` | Why you chose your fleet composition, routing, energy, and prioritization design over alternatives |
-| Replay Walkthrough | `30%` | `9.0%` | Clear walkthrough of real recorded runs showing key decisions, hazards, and score outcomes |
-| Generalization & Edge Cases | `20%` | `6.0%` | How your controller adapts to unseen maps, tight budgets, storms, NFZs, power blackouts, relays, perishables, and hidden orders |
-| Clarity & Honest Limitations | `15%` | `4.5%` | Concise presentation, transparent credit/AI workflow summary, and candid failure modes or remaining weaknesses |
+### Final Round Composite (Uncapped above `1000`)
 
-**No AI-generated voiceovers:** Narrate your video with your own voice or use clear written captions.
+```text
+Private Final = 0.70 × Avg(7 private maps) + 0.30 × Min(7 private maps)
+Public Final  = 0.70 × Avg(4 public maps)  + 0.30 × Min(4 public maps)
+Video Score   = video_score_100 × 10.0
 
-### Scenario score overview (1000 base + up to +60 bonus, uncapped)
+Composite     = 0.60 × Private Final + 0.10 × Public Final + 0.30 × Video Score
+```
 
-| Component | Max points | Summary |
+| Pillar | Weight | Details |
 | :--- | :---: | :--- |
-| `delivery_value` | `450` | Priority-weighted reward scaled by perishable freshness |
+| **Private Hidden Scenarios (7 maps)** | `60%` | Unseen layouts, tighter budgets, heavy cargo, rotating blackouts, relays, recon zones |
+| **Explanatory Video (3–5 min)** | `30%` | Strategy & trade-offs (`35%`), Replay walkthrough (`30%`), Generalization (`20%`), Clarity & honesty (`15%`) |
+| **Public Scenarios (4 maps)** | `10%` | Local validation and debugging scenarios |
+
+### Per-Scenario Components (`1000` Base + `+60` Early Bonus)
+
+| Component | Max Points | Summary |
+| :--- | :---: | :--- |
+| `delivery_value` | `450` | Priority-weighted reward scaled by perishable freshness (`50%` on late grace-window deliveries) |
 | `ontime_sla` | `250` | Priority-weighted freshness reward delivered on or before `deadline_tick` |
 | `energy_efficiency` | `175` | Asymptotic curve `eff_raw / (eff_raw + 32.0)` scaled by delivery coverage |
-| `fleet_safety` | `125` | Penalizes crashes, active NFZ violations, and invalid actions |
+| `fleet_safety` | `125` | Penalizes crashes (`-20%`), active NFZ violations (`-5%`), and invalid actions (`-0.4%`) |
 | `early_bonus` | `+60` | Uncapped early-turnaround bonus for on-time `CRITICAL` and `URGENT` deliveries |
 
-If your controller raises an exception, returns an invalid fleet draft (`DRAFT_INVALID`), or exceeds a runtime limit on a scenario, it scores `0.0` on that scenario only while keeping valid scores from the remaining scenarios.
+---
 
-## Rules at a glance
+## Sandbox Rules & Submission Checklist
 
-| Allowed | Not allowed |
-| :--- | :--- |
-| Edit `bot.py` and organize helpers inside that single `.py` file | Modify `skyfleet/` or `scenarios/` (ignored during judging) |
-| Use AI assistants, coding agents, and local tuning scripts | Import disallowed modules (`os`, `sys`, `subprocess`, `socket`, `requests`, etc.) |
-| Import allowed stdlib modules, `numpy`, and `skyfleet.helpers` | Call `open()`, `eval()`, `exec()`, `compile()`, `dir()`, or access dunders/frames |
-| Use `getattr(obj, "normal_attr")` with a constant string name | Use dynamic `getattr(obj, var)`, dunder `getattr`, or alias `getattr` |
-| Use `random.Random(seed)` with a fixed seed in `__init__` | Submit multiple files or share/copy another team's submission |
-
-## Folder layout
-
-- `bot.py` — starter controller file (`class SkyFleetController`).
-- `run.py` — local runner, replay exporter (`--save-replay`), Viewer v2 launcher (`--view`), and pre-submission checker (`--check`).
-- `skyfleet/` — deterministic v2.1 engine (`2.1.0`), helpers, scorer, validator, and AST security sandbox.
-- `scenarios/` — four public scenarios: `pub_01_valley_ops`, `pub_02_gale_corridor`, `pub_03_cold_chain_surge`, `pub_04_frontier_relay`.
-- `viewer/index.html` — offline Viewer v2 replay console with biomes, sprites, fleet roster, layer toggles, Compare Mode, and Video Presentation Mode.
-- `docs/` — complete API, physics, scoring, and tooling reference guides.
-
-## Submission checklist
-
-1. Keep all controller code in one file named `<team_code>.py` defining `class SkyFleetController`.
-2. Run `py run.py --bot <team_code>.py --check --all` and confirm all checks pass with zero errors and deterministic replays.
-3. Verify your runtime stays inside the judging limits:
+1. **Single UTF-8 file:** Keep all controller code in `<team_code>.py` defining `class SkyFleetController` (`__init__`, `decide`, optional `select_fleet`).
+2. **Pre-submission check:** Confirm `py run.py --bot <team_code>.py --check --all` passes with zero errors and `100%` determinism.
+3. **Runtime limits:**
    - `__init__` + `select_fleet`: `<= 5,000 ms` CPU time
-   - Total `decide()` per scenario: `<= 30,000 ms` CPU time (`125 ms/tick` average)
+   - Total `decide()` per scenario (`240` ticks): `<= 30,000 ms` CPU time (`125 ms/tick` avg)
    - Single-tick wall-clock cap: `<= 2,000 ms`
-4. Only import from: `__future__`, `math`, `heapq`, `collections`, `itertools`, `statistics`, `random`, `dataclasses`, `typing`, `functools`, `bisect`, `copy`, `enum`, `json`, `numpy` (excluding `ctypeslib`, `f2py`, `distutils`, `testing`, and `npyio`), and `skyfleet.helpers` (via `from skyfleet.helpers import ...` or `import skyfleet.helpers as h`).
-5. Prepare and upload your 3–5 minute explanatory video before the submission deadline.
+4. **Allowed imports only:** `__future__`, `math`, `heapq`, `collections`, `itertools`, `statistics`, `random`, `dataclasses`, `typing`, `functools`, `bisect`, `copy`, `enum`, `json`, `numpy` (excluding `ctypeslib`, `f2py`, `distutils`, `testing`, `npyio`), and `skyfleet.helpers`.
+   - Avoid blocked builtins even as local variable names (e.g., use `frontier = []` instead of `open = []`), dynamic `getattr`, dunder/frame access, and file/network I/O.
+5. **Explanatory video (3–5 min):** Record Viewer v2 walkthroughs using **your own voice or written captions** (**no AI-generated voiceovers**) and upload alongside `<team_code>.py` before the deadline.
 
-> [!NOTE]
-> The markdown guides below are the authoritative reference for Decode the Storm.
+---
 
-## Reference guides
+## Documentation
 
-- [API reference](docs/API_REFERENCE.md) — `SkyFleetController` contract, `select_fleet()`, `config`, `state`, all 6 actions, `skyfleet.helpers`, sandbox rules, and invalid-action rules.
-- [Rules and scoring](docs/RULES_AND_SCORING.md) — tick order, 3 drone classes, exact physics & hazard rules (blackouts, wind-coupled surging storms), perishable freshness, passive recon, worked score example, and scenario overview.
-- [Debugging and tooling](docs/DEBUGGING_AND_TOOLING.md) — `run.py` CLI, Viewer v2 features & keyboard shortcuts, Video Presentation Mode (`V`), Compare Mode, `debug_label` tags, and troubleshooting FAQ.
+- [API Reference](docs/API_REFERENCE.md) — `SkyFleetController` contract, `select_fleet()`, `config`, `state`, all 6 actions, helpers, and sandbox rules.
+- [Rules & Scoring](docs/RULES_AND_SCORING.md) — Tick order, drone specs, physics & hazard formulas, perishable freshness, recon zones, and worked score example.
+- [Debugging & Tooling](docs/DEBUGGING_AND_TOOLING.md) — `run.py` CLI options, Viewer v2 shortcuts, Compare Mode, `debug_label` tags, and troubleshooting FAQ.
+- [Video Plan](VIDEO_PLAN.md) — Structured 4-minute presentation outline and timestamped replay walkthrough cues.
