@@ -22,15 +22,14 @@ P = {
     "mu_S": 6.0,       # value of one free drone tick, per class
     "mu_R": 6.0,
     "mu_H": 6.0,
-    "tend": 212,       # drone time after this tick has no planning value
     "gamma": 0.995,    # discount per tick for later deliveries in a plan
     "energy": 0.3,     # score cost of one battery unit, in order-value units
     "work": 0.0154,    # score gain of one unit of useful work
     "recharge": 0.8,
     "reserve": 8.0,
-    "budget": 500000,  # flight simulations per scenario (deterministic CPU guard)
-    "iters": 8,
-    "iters_idle": 3,
+    "budget": 800000,  # flight simulations per scenario (deterministic CPU guard)
+    "iters": 16,
+    "iters_idle": 6,
     "temp": 12.0,
     "blink": 0.1,
     "hub_pull": 30.0,
@@ -48,13 +47,38 @@ P = {
 }
 
 
+def one_sided(config):
+    """Find peripheral coverage gaps using only the depot centroid."""
+    hubs = config["hubs"]
+    size = config["map_size"]
+    return any(
+        abs(sum(h[k] for h in hubs) / len(hubs) - size / 2) > size * 0.15
+        for k in ("x", "y")
+    )
+
+
 class SkyFleetController:
     # ------------------------------------------------------------------ draft
     def select_fleet(self, config):
         budget = config["fleet_budget"]
         limit = config["max_fleet_size"]
         best = None
-        want = P["fleet"] or (0.45, 0.40, 0.15)
+        hubs = config["hubs"]
+        center = config["map_size"] / 2
+        remote = one_sided(config)
+        inner = min(range(len(hubs)), key=lambda i: hypot(hubs[i]["x"] - center, hubs[i]["y"] - center))
+        depot = max(range(len(hubs)), key=lambda i: hubs[i]["charge_pads"])
+        compact = (
+            not remote and sum(h["charge_pads"] for h in hubs) < 2 * len(hubs)
+            and hypot(hubs[inner]["x"] - center, hubs[inner]["y"] - center) < 0.15 * config["map_size"]
+        )
+        # An off-centre network leaves long stretches without a charging stop.
+        # Buy more carrying capacity for pooled trips across that gap.
+        want = (0.30, 0.30, 0.40) if remote else P["fleet"]
+        if compact:
+            # Short spokes reward trip rate, but runners are still needed for
+            # the heavier parcels that a scout cannot lift.
+            want = (0.55, 0.45, 0.0)
         for s in range(limit + 1):
             for r in range(limit - s + 1):
                 for h in range(limit - s - r + 1):
@@ -69,26 +93,34 @@ class SkyFleetController:
                     key = (off, -cost)
                     if best is None or key < best[0]:
                         best = (key, s, r, h)
+        if best is None:
+            return None
         _, s, r, h = best
         # Measured improvements where the nearest mix leaves credits unspent.
-        if 1030 <= budget < 1100 and limit >= 10:
+        if not (remote or compact) and 1030 <= budget < 1100 and limit >= 10:
             s, r, h = 5, 3, 2
-        elif 1100 <= budget < 1180 and limit >= 11:
+        elif not (remote or compact) and 1100 <= budget < 1180 and limit >= 11:
             s, r, h = 5, 5, 1
         if P["counts"]:
             s, r, h = P["counts"]
-        hubs = config["hubs"]
         fleet = []
         for kind, count in (("SCOUT", s), ("RUNNER", r), ("HEAVY", h)):
-            for _ in range(count):
-                fleet.append({"drone_class": kind, "home_hub": hubs[len(fleet) % len(hubs)]["id"]})
+            start = len(fleet)
+            if remote or compact:
+                # Start the light fleet on a spoke when the central pads are scarce.
+                start = depot if kind == "HEAVY" else (inner + 1 if compact else inner)
+            for i in range(count):
+                fleet.append({"drone_class": kind, "home_hub": hubs[(start + i) % len(hubs)]["id"]})
         return fleet
 
     # ------------------------------------------------------------------- init
     def __init__(self, config):
-        self.rng = random.Random(20261228)
+        self.rng = random.Random(12)
         self.size = config["map_size"]
         self.maxt = config["max_ticks"]
+        # With long empty returns, keep pricing flight time until the last
+        # few ticks so low-value trips do not displace urgent late arrivals.
+        self.tend = self.maxt - (5 if one_sided(config) else 28)
         self.hub = {h["id"]: (h["x"], h["y"]) for h in config["hubs"]}
         self.pads = {h["id"]: h["charge_pads"] for h in config["hubs"]}
         self.hids = list(self.hub)
@@ -148,6 +180,7 @@ class SkyFleetController:
         self.sig = sig
         self.memo = {}
         self.wind = {t0 + i: (0.35 * w[0], 0.35 * w[1]) for i, w in enumerate(wind)}
+        self.gust = max(hypot(*w) for w in self.wind.values())
         self.change = sorted(sched)
         self.storm = {}
         cur = [[s["x"], s["y"], s["vx"], s["vy"]] for s in state["storms"]]
@@ -353,8 +386,19 @@ class SkyFleetController:
         got = self.homes.get(key)
         if got is None:
             best = None
+            top = c[1] + self.gust
+            bounds = []
             for hid in self.hids:
                 hx, hy = self.hub[hid]
+                gap = max(0.0, hypot(hx - x, hy - y) - 24)
+                n = ceil(gap / top - 1e-9)
+                e = n * c[2] + 0.035 * gap
+                bounds.append(((n + e / 9 * 0.8) * c[5] + 0.6 * e - self.pull[hid], hid, hx, hy))
+            bounds.sort()
+            for low, hid, hx, hy in bounds:
+                # Even an undisturbed flight to this hub would cost more.
+                if best is not None and low > best[0]:
+                    break
                 n, e, _, _, hits, _ = self.fly(c, x, y, hx, hy, 24, t, 0.0)
                 cost = (n + e / 9 * 0.8) * c[5] + 0.6 * e + 500 * hits - self.pull[hid]
                 if self.charge_until(hid, t + n, 9) > t + n + 1:
@@ -543,12 +587,12 @@ class SkyFleetController:
         if self.docked.get(did) and not trips:
             hid = self.docked[did]
             f = t + (bmax - b) / 9 * P["recharge"]
-            return mu * max(0.0, P["tend"] - f) + self.pull[hid]
+            return mu * max(0.0, self.tend - f) + self.pull[hid]
         _, n, e, hid = self.home(c, x, y, t)
         if t + n > self.maxt:
             e *= max(0.0, (self.maxt - t) / max(1, n))
         f = t + n + (bmax - b + e) / 9 * P["recharge"]
-        return total + mu * max(0.0, P["tend"] - f) + self.pull[hid] - P["energy"] * e
+        return total + mu * max(0.0, self.tend - f) + self.pull[hid] - P["energy"] * e
 
     # ----------------------------------------------------------------- search
     def insertions(self, did, o):

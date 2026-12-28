@@ -1,0 +1,21 @@
+
+=== Scenario: Frontier Relay (pub_04_frontier_relay) ===
+Fleet: S:4 R:3 H:3 ($1100/$1100, draft)
+
+--- Score Breakdown (1000 base + early bonus) ---
+  Total Score       : 647.49 (1000 base + up to 60.00 bonus)
+  delivery_value    : 258.43 / 450.00
+  ontime_sla        : 141.36 / 250.00
+  energy_efficiency : 108.38 / 175.00
+  fleet_safety      : 125.00 / 125.00
+  early_bonus       : +14.32 / 60.00 bonus
+--- Operational Summary ---
+  Deliveries        : 74/145 (on-time: 71, late: 3)
+  Recon Zones       : 1/1
+  Crashes           : 0
+  NFZ Violations    : 0
+  Invalid Actions   : 0
+  Work / Battery    : 167186.0 / 3211.9 (eff_raw: 52.05, cov: 1.00)
+  Timing            : init_cpu=7.25 ms, decide_cpu=3332.15 ms, avg_wall=14.014 ms, max_wall=40.469 ms
+
+Replay saved to: /Applications/XAMPP/xamppfiles/htdocs/decode/video/replays/pub_04_frontier_relay.json

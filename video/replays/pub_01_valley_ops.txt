@@ -1,0 +1,21 @@
+
+=== Scenario: Valley Ops (pub_01_valley_ops) ===
+Fleet: S:5 R:4 H:1 ($990/$1000, draft)
+
+--- Score Breakdown (1000 base + early bonus) ---
+  Total Score       : 714.06 (1000 base + up to 60.00 bonus)
+  delivery_value    : 302.73 / 450.00
+  ontime_sla        : 165.31 / 250.00
+  energy_efficiency : 102.92 / 175.00
+  fleet_safety      : 125.00 / 125.00
+  early_bonus       : +18.10 / 60.00 bonus
+--- Operational Summary ---
+  Deliveries        : 94/145 (on-time: 88, late: 6)
+  Recon Zones       : 0/0
+  Crashes           : 0
+  NFZ Violations    : 0
+  Invalid Actions   : 0
+  Work / Battery    : 136596.3 / 2989.2 (eff_raw: 45.70, cov: 1.00)
+  Timing            : init_cpu=7.29 ms, decide_cpu=1155.86 ms, avg_wall=4.870 ms, max_wall=21.412 ms
+
+Replay saved to: /Applications/XAMPP/xamppfiles/htdocs/decode/video/replays/pub_01_valley_ops.json
